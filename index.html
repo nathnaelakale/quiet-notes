@@ -101,6 +101,10 @@
 
     .fullscreen-button svg { width: 14px; height: 14px; }
 
+    .extension-view-button[hidden] { display: none; }
+    .extension-view-button { padding-inline: 9px; white-space: nowrap; }
+    body.extension-page .page { width: min(100%, 1080px); }
+
     .notes {
       width: 100%;
       min-height: 0;
@@ -310,6 +314,7 @@
       <div class="wordmark"><span class="mark" aria-hidden="true"></span>Quiet Notes</div>
       <div class="toolbar-actions">
         <span class="memory-note">Only kept in this tab</span>
+        <button class="fullscreen-button extension-view-button" id="extensionViewButton" type="button" hidden>Full page ↗</button>
         <button class="fullscreen-button" id="fullscreenButton" type="button" aria-label="Enter full screen">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <path d="M5.5 2.75H2.75V5.5M10.5 2.75h2.75V5.5M2.75 10.5v2.75H5.5m8-2.75v2.75H10.5" />

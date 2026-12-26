@@ -1,8 +1,8 @@
 # Quiet Notes
 
-Quiet Notes is a minimalist writing space for capturing thoughts without distractions. Its rich-text canvas supports headings, text styling, color, nested lists, and simple tables, with a one-click focus view. Use it as a Chrome side panel on desktop or install it as a PWA on desktop and mobile.
+Quiet Notes is a minimalist writing space for capturing thoughts without distractions. Its rich-text canvas supports headings, text styling, color, nested lists, and simple tables, with a one-click focus view. Use it in Chrome's side panel or a full browser tab on desktop, or install it as a PWA on desktop and mobile.
 
-The same static app powers a Chrome side-panel extension and an installable PWA. Notes remain in the current tab session; a temporary session-only snapshot protects the draft across browser-managed reloads and app updates. There is no cloud sync or long-term note storage.
+The same static app powers a Chrome extension and an installable PWA. The extension's side-panel and full-tab views share a temporary browser-session draft. The PWA keeps a draft in the current tab session and restores it across browser-managed reloads. There is no cloud sync or long-term note storage.
 
 ## Run locally
 
@@ -12,7 +12,7 @@ The existing local server can serve this folder at `http://127.0.0.1:8000/`. Ser
 
 1. Open `chrome://extensions` in desktop Chrome and enable **Developer mode**.
 2. Choose **Load unpacked** and select this folder.
-3. Click the extension button to open Quiet Notes in Chrome's side panel.
+3. Click the extension button to open Quiet Notes in Chrome's side panel. Use **Full page** in the editor header to open a full browser tab; the tab's **Open side panel** button brings up the companion panel. Both extension views share the current-session draft.
 
 For user distribution, create a Chrome Web Store developer account and upload `dist/quiet-notes-extension-v1.0.0.zip` as the first version, then complete the listing and privacy details. Chrome delivers each approved store release to installed users automatically. The GitHub workflow also builds a versioned ZIP on every push to `main`.
 

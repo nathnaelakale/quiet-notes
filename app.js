@@ -1,9 +1,33 @@
 const notes = document.querySelector("#notes");
 const fullscreenButton = document.querySelector("#fullscreenButton");
 const fullscreenLabel = document.querySelector("#fullscreenLabel");
+const extensionViewButton = document.querySelector("#extensionViewButton");
 const styleToolbar = document.querySelector(".style-toolbar");
 const REFRESH_DRAFT_KEY = "quiet-notes-refresh-draft";
+const EXTENSION_DRAFT_KEY = "quiet-notes-extension-session-draft";
+const isExtensionPage = typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
+const isExtensionFullPage = new URLSearchParams(location.search).get("view") === "full";
 let savedSelection = null;
+
+if (isExtensionPage) {
+  extensionViewButton.hidden = false;
+  document.body.classList.toggle("extension-page", isExtensionFullPage);
+  extensionViewButton.textContent = isExtensionFullPage ? "Open side panel ↗" : "Full page ↗";
+  extensionViewButton.setAttribute("aria-label", isExtensionFullPage ? "Open Quiet Notes in the side panel" : "Open Quiet Notes in a full browser tab");
+
+  extensionViewButton.addEventListener("click", async () => {
+    try {
+      if (isExtensionFullPage) {
+        const currentTab = await chrome.tabs.getCurrent();
+        if (currentTab?.id !== undefined) await chrome.sidePanel.open({ tabId: currentTab.id });
+      } else {
+        await chrome.tabs.create({ url: chrome.runtime.getURL("index.html?view=full") });
+      }
+    } catch (error) {
+      console.error("Could not switch Quiet Notes views:", error);
+    }
+  });
+}
 
 function animateCanvasBorder() {
   notes.classList.remove("is-rippling");
@@ -21,6 +45,7 @@ notes.addEventListener("animationend", (event) => {
 
 // Keep the draft in this tab's session so a browser-managed update/reload does not erase it.
 let noteInMemory = "";
+let userHasEdited = false;
 try {
   const refreshDraft = sessionStorage.getItem(REFRESH_DRAFT_KEY);
   if (refreshDraft !== null) {
@@ -32,9 +57,32 @@ try {
   // Session storage may be unavailable in restricted browser contexts.
 }
 
+if (isExtensionPage && chrome.storage?.session) {
+  chrome.storage.session.get(EXTENSION_DRAFT_KEY).then((drafts) => {
+    if (!userHasEdited && typeof drafts[EXTENSION_DRAFT_KEY] === "string") {
+      notes.innerHTML = drafts[EXTENSION_DRAFT_KEY];
+      noteInMemory = notes.innerHTML;
+    }
+  }).catch((error) => console.warn("Could not restore the extension session draft:", error));
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    const updatedDraft = changes[EXTENSION_DRAFT_KEY]?.newValue;
+    if (areaName === "session" && typeof updatedDraft === "string" && document.activeElement !== notes) {
+      notes.innerHTML = updatedDraft;
+      noteInMemory = updatedDraft;
+    }
+  });
+}
+
 notes.addEventListener("input", () => {
+  userHasEdited = true;
   normalizeFontTags();
   noteInMemory = notes.innerHTML;
+  if (isExtensionPage && chrome.storage?.session) {
+    chrome.storage.session.set({ [EXTENSION_DRAFT_KEY]: noteInMemory }).catch((error) => {
+      console.warn("Could not sync the extension session draft:", error);
+    });
+  }
 });
 
 window.addEventListener("pagehide", () => {
