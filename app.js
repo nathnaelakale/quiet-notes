@@ -51,6 +51,18 @@ window.addEventListener("pagehide", () => {
 
 document.addEventListener("selectionchange", () => {
   const selection = window.getSelection();
+  if (
+    selection &&
+    selection.rangeCount &&
+    notes.contains(selection.anchorNode) &&
+    (!selection.isCollapsed || document.activeElement === notes)
+  ) {
+    savedSelection = selection.getRangeAt(0).cloneRange();
+  }
+});
+
+styleToolbar.addEventListener("pointerdown", () => {
+  const selection = window.getSelection();
   if (selection && selection.rangeCount && notes.contains(selection.anchorNode)) {
     savedSelection = selection.getRangeAt(0).cloneRange();
   }
@@ -335,7 +347,54 @@ document.querySelector("#highlightColor").addEventListener("input", (event) => {
 });
 
 document.querySelector("#clearStyle").addEventListener("mousedown", (event) => event.preventDefault());
-document.querySelector("#clearStyle").addEventListener("click", () => runCommand("removeFormat"));
+document.querySelector("#clearStyle").addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  const selection = window.getSelection();
+  if (selection?.rangeCount && notes.contains(selection.anchorNode)) {
+    savedSelection = selection.getRangeAt(0).cloneRange();
+  }
+  clearFormatting();
+});
+document.querySelector("#clearStyle").addEventListener("click", (event) => {
+  if (event.detail === 0) clearFormatting();
+});
+
+function clearFormatting() {
+  const selection = window.getSelection();
+  const range = savedSelection && notes.contains(savedSelection.commonAncestorContainer)
+    ? savedSelection.cloneRange()
+    : selection?.rangeCount && notes.contains(selection.anchorNode)
+      ? selection.getRangeAt(0).cloneRange()
+      : null;
+  if (!range) return;
+
+  selection.removeAllRanges();
+  selection.addRange(range);
+  if (range.collapsed) {
+    const block = closestEditorElement(range.startContainer, "p, h1, h2, h3, h4, h5, h6, blockquote, li, td, th") || notes;
+    range.selectNodeContents(block);
+  }
+
+  selection.removeAllRanges();
+  selection.addRange(range);
+  document.execCommand("removeFormat", false, null);
+
+  const formattedRange = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : range;
+  const formattingTags = new Set(["B", "STRONG", "I", "EM", "U", "S", "STRIKE", "FONT"]);
+  Array.from(notes.querySelectorAll("b, strong, i, em, u, s, strike, font, span")).forEach((element) => {
+    if (!notes.contains(element) || !formattedRange.intersectsNode(element)) return;
+    if (formattingTags.has(element.tagName)) {
+      element.replaceWith(...element.childNodes);
+    } else {
+      element.removeAttribute("style");
+      if (element.attributes.length === 0) element.replaceWith(...element.childNodes);
+    }
+  });
+
+  savedSelection = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+  commitEditorChange();
+  notes.focus();
+}
 
 async function toggleFullscreen() {
   const page = document.querySelector(".page");
