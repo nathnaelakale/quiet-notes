@@ -1,5 +1,7 @@
 # Quiet Notes
 
+Quiet Notes is a minimalist writing space for capturing thoughts without distractions. Its rich-text canvas supports headings, text styling, color, nested lists, and simple tables, with a one-click focus view. Use it as a Chrome side panel on desktop or install it as a PWA on desktop and mobile.
+
 The same static app powers a Chrome side-panel extension and an installable PWA. Notes remain in the current tab session; a temporary session-only snapshot protects the draft across browser-managed reloads and app updates. There is no cloud sync or long-term note storage.
 
 ## Run locally
