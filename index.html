@@ -289,7 +289,7 @@
     .page.focus-mode .memory-note { display: none; }
 
     @media (max-width: 520px) {
-      .page { padding-inline: 8px; }
+      .page { padding-inline: 12px; }
       .toolbar { min-height: 60px; }
       .memory-note { display: none; }
       #fullscreenButton { display: none; }
@@ -299,7 +299,10 @@
         border-radius: 14px;
         font-size: 16px;
       }
-      .style-toolbar { bottom: max(12px, env(safe-area-inset-bottom)); }
+      .style-toolbar {
+        bottom: max(12px, env(safe-area-inset-bottom));
+        max-width: calc(100vw - 12px);
+      }
     }
 
     :fullscreen { background: #faf9f5; }
