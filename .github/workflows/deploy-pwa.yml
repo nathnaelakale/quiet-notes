@@ -32,7 +32,7 @@ jobs:
           BUILD_ID: ${{ github.sha }}
         run: |
           mkdir -p _site
-          cp index.html app.js manifest.webmanifest icon.svg sw.js _site/
+          cp index.html app.js manifest.webmanifest icon.svg sw.js privacy.html _site/
           cp -R icons _site/icons
           sed -i "s/__BUILD_ID__/${BUILD_ID}/g" _site/sw.js
 

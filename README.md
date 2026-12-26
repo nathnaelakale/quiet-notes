@@ -27,4 +27,8 @@ To submit subsequent versions automatically, first publish the extension once in
 
 Each deployment embeds the commit ID into the service worker. The app checks for updates at launch and when it returns to the foreground, activates the new worker, preserves the current draft for that tab session, and reloads into the update. The service worker fetches online content first and uses its cache only as an offline fallback.
 
+## Privacy policy
+
+The public privacy policy is available at [https://nathnaelakale.github.io/quiet-notes/privacy.html](https://nathnaelakale.github.io/quiet-notes/privacy.html) after GitHub Pages is enabled and its deployment workflow succeeds. Use that URL in the Chrome Web Store's Privacy policy field.
+
 Chrome extensions are not supported by Chrome on Android or iOS. Use the PWA on phones; install the iPhone PWA from Safari.
