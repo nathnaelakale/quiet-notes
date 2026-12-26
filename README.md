@@ -4,7 +4,9 @@ Quiet Notes is a minimalist writing space for capturing thoughts without distrac
 
 The same static app powers a Chrome extension and an installable PWA. The extension's side-panel and full-tab views share a temporary browser-session draft. The PWA keeps a draft in the current tab session and restores it across browser-managed reloads. Notes are not uploaded or permanently stored by the app.
 
-When a note has content, use the share icon in the header to share a hosted URL that carries the formatted note in its URL fragment, copy rich text, copy plain text, or share/download a formatted HTML file. The note is not uploaded to a server, but anyone with the full link can read it; the link is not encrypted and may be long. Rich-text paste preserves formatting only in destinations that accept formatted clipboard content; some social platforms intentionally convert pasted content to plain text. The HTML file retains the note's formatting when opened in a browser.
+When a note has content, use the share icon in the header to share a hosted URL that carries the formatted note in its URL fragment, copy rich text, copy plain text, or share/download a formatted HTML file. Recipients can continue editing their own copy and create a new link. The note is not uploaded to a server, but anyone with the full link can read it; the link is not encrypted and may be long. Rich-text paste preserves formatting only in destinations that accept formatted clipboard content; some social platforms intentionally convert pasted content to plain text. The HTML file retains the note's formatting when opened in a browser.
+
+The text-formatting controls start collapsed into a floating button at the bottom-right. Tap/click it to expand the toolbar from that corner; the close icon at the same end retracts it. Shared-link recipients can edit the note copy, and their edits are retained for that browser tab's session; sharing again creates a new link.
 
 ## Run locally
 

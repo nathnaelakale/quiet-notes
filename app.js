@@ -7,23 +7,42 @@ const shareDialog = document.querySelector("#shareDialog");
 const shareStatus = document.querySelector("#shareStatus");
 const shareLinkFallback = document.querySelector("#shareLinkFallback");
 const styleToolbar = document.querySelector(".style-toolbar");
+const styleControls = document.querySelector("#styleControls");
 const REFRESH_DRAFT_KEY = "quiet-notes-refresh-draft";
 const EXTENSION_DRAFT_KEY = "quiet-notes-extension-session-draft";
+const SHARED_DRAFT_PREFIX = "quiet-notes-shared-edit:";
 const HOSTED_APP_URL = "https://nathnaelakale.github.io/quiet-notes/";
 const SHARE_HASH_PREFIX = "#note=";
 const isExtensionPage = typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
 const sharedNoteRequested = location.hash.startsWith(SHARE_HASH_PREFIX);
+const sharedDraftKey = sharedNoteRequested ? `${SHARED_DRAFT_PREFIX}${location.hash}` : null;
+const styleToggle = document.querySelector("#styleToggle");
 let savedSelection = null;
 
 if (sharedNoteRequested) {
-  notes.contentEditable = "false";
-  notes.setAttribute("aria-readonly", "true");
-  notes.setAttribute("aria-label", "Shared note, read only");
-  notes.classList.add("shared-note");
-  styleToolbar.hidden = true;
-  fullscreenButton.hidden = true;
-  memoryNoteLabel.textContent = "Shared note · view only";
+  notes.setAttribute("aria-label", "Shared note copy");
+  memoryNoteLabel.textContent = "Shared copy · editable";
 }
+
+styleToggle.addEventListener("click", () => {
+  const isOpen = styleToolbar.classList.toggle("is-open");
+  styleToolbar.setAttribute("aria-expanded", String(isOpen));
+  styleToggle.setAttribute("aria-expanded", String(isOpen));
+  styleToggle.setAttribute("aria-label", isOpen ? "Close text styling" : "Open text styling");
+  styleToggle.title = isOpen ? "Close text styling" : "Open text styling";
+  if (isOpen) styleControls.querySelector("select, button, input")?.focus({ preventScroll: true });
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && styleToolbar.classList.contains("is-open")) {
+    styleToolbar.classList.remove("is-open");
+    styleToolbar.setAttribute("aria-expanded", "false");
+    styleToggle.setAttribute("aria-expanded", "false");
+    styleToggle.setAttribute("aria-label", "Open text styling");
+    styleToggle.title = "Open text styling";
+    styleToggle.focus({ preventScroll: true });
+  }
+});
 
 function updateShareButton() {
   shareButton.hidden = !notes.innerText.trim();
@@ -83,7 +102,14 @@ notes.addEventListener("input", () => {
   normalizeFontTags();
   noteInMemory = notes.innerHTML;
   updateShareButton();
-  if (isExtensionPage && chrome.storage?.session) {
+  if (sharedDraftKey) {
+    try {
+      sessionStorage.setItem(sharedDraftKey, noteInMemory);
+    } catch {
+      // The recipient can keep editing this tab even if session storage is unavailable.
+    }
+  }
+  if (isExtensionPage && !sharedNoteRequested && chrome.storage?.session) {
     chrome.storage.session.set({ [EXTENSION_DRAFT_KEY]: noteInMemory }).catch((error) => {
       console.warn("Could not sync the extension session draft:", error);
     });
@@ -91,8 +117,11 @@ notes.addEventListener("input", () => {
 });
 
 window.addEventListener("pagehide", () => {
-  if (sharedNoteRequested) return;
   try {
+    if (sharedDraftKey) {
+      sessionStorage.setItem(sharedDraftKey, notes.innerHTML);
+      return;
+    }
     if (notes.innerHTML) {
       sessionStorage.setItem(REFRESH_DRAFT_KEY, notes.innerHTML);
     } else {
@@ -599,21 +628,31 @@ async function createHostedShareLink() {
 async function loadHostedSharedNote() {
   if (!sharedNoteRequested) return;
   try {
-    const payload = decodeURIComponent(location.hash.slice(SHARE_HASH_PREFIX.length));
-    const separator = payload.indexOf(".");
-    if (separator < 1) throw new Error("Invalid share link.");
-    const mode = payload.slice(0, separator);
-    let bytes = base64UrlToBytes(payload.slice(separator + 1));
-    if (bytes.length > MAX_SHARE_HTML_BYTES) throw new Error("Shared note is too large.");
-
-    if (mode === "d") {
-      if (typeof DecompressionStream !== "function") throw new Error("This browser cannot open compressed note links. Try an up-to-date browser.");
-      bytes = await transformShareBytes(bytes, DecompressionStream, MAX_SHARE_HTML_BYTES);
-    } else if (mode !== "r") {
-      throw new Error("Unsupported share link.");
+    let sharedHTML = null;
+    try {
+      sharedHTML = sessionStorage.getItem(sharedDraftKey);
+    } catch {
+      // Fall back to the original note encoded in the share URL.
     }
 
-    const sharedHTML = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    if (sharedHTML === null) {
+      const payload = decodeURIComponent(location.hash.slice(SHARE_HASH_PREFIX.length));
+      const separator = payload.indexOf(".");
+      if (separator < 1) throw new Error("Invalid share link.");
+      const mode = payload.slice(0, separator);
+      let bytes = base64UrlToBytes(payload.slice(separator + 1));
+      if (bytes.length > MAX_SHARE_HTML_BYTES) throw new Error("Shared note is too large.");
+
+      if (mode === "d") {
+        if (typeof DecompressionStream !== "function") throw new Error("This browser cannot open compressed note links. Try an up-to-date browser.");
+        bytes = await transformShareBytes(bytes, DecompressionStream, MAX_SHARE_HTML_BYTES);
+      } else if (mode !== "r") {
+        throw new Error("Unsupported share link.");
+      }
+
+      sharedHTML = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    }
+
     notes.innerHTML = sanitizeNoteHTML(sharedHTML);
     noteInMemory = notes.innerHTML;
     updateShareButton();
