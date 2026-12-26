@@ -1,36 +1,11 @@
 const notes = document.querySelector("#notes");
 const fullscreenButton = document.querySelector("#fullscreenButton");
 const fullscreenLabel = document.querySelector("#fullscreenLabel");
-const installButton = document.querySelector("#installButton");
-const installDialog = document.querySelector("#installDialog");
-const installInstructions = document.querySelector("#installInstructions");
-const extensionViewButton = document.querySelector("#extensionViewButton");
 const styleToolbar = document.querySelector(".style-toolbar");
 const REFRESH_DRAFT_KEY = "quiet-notes-refresh-draft";
 const EXTENSION_DRAFT_KEY = "quiet-notes-extension-session-draft";
 const isExtensionPage = typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
-const isExtensionFullPage = new URLSearchParams(location.search).get("view") === "full";
 let savedSelection = null;
-
-if (isExtensionPage) {
-  extensionViewButton.hidden = false;
-  document.body.classList.toggle("extension-page", isExtensionFullPage);
-  extensionViewButton.textContent = isExtensionFullPage ? "Open side panel ↗" : "Full page ↗";
-  extensionViewButton.setAttribute("aria-label", isExtensionFullPage ? "Open Quiet Notes in the side panel" : "Open Quiet Notes in a full browser tab");
-
-  extensionViewButton.addEventListener("click", async () => {
-    try {
-      if (isExtensionFullPage) {
-        const currentTab = await chrome.tabs.getCurrent();
-        if (currentTab?.id !== undefined) await chrome.sidePanel.open({ tabId: currentTab.id });
-      } else {
-        await chrome.tabs.create({ url: chrome.runtime.getURL("index.html?view=full") });
-      }
-    } catch (error) {
-      console.error("Could not switch Quiet Notes views:", error);
-    }
-  });
-}
 
 function animateCanvasBorder() {
   notes.classList.remove("is-rippling");
@@ -507,48 +482,3 @@ function enableProgressiveWebAppUpdates() {
 }
 
 enableProgressiveWebAppUpdates();
-
-let deferredInstallPrompt = null;
-const isIOSDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const isAndroidDevice = /Android/i.test(navigator.userAgent);
-const isInstalledPWA = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-
-if (!isExtensionPage && !isInstalledPWA && (isIOSDevice || isAndroidDevice)) {
-  installButton.hidden = false;
-}
-
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-  deferredInstallPrompt = event;
-  if (!isExtensionPage && !isInstalledPWA) installButton.hidden = false;
-});
-
-installButton.addEventListener("click", async () => {
-  if (deferredInstallPrompt) {
-    deferredInstallPrompt.prompt();
-    const choice = await deferredInstallPrompt.userChoice;
-    deferredInstallPrompt = null;
-    if (choice.outcome === "accepted") installButton.hidden = true;
-    return;
-  }
-
-  if (isIOSDevice) {
-    installInstructions.textContent = "On iPhone or iPad, open this page in Safari, tap the Share button, choose ‘Add to Home Screen’, then tap Add. Installing from Chrome on iOS is not supported.";
-  } else {
-    installInstructions.textContent = "In Chrome, open the ⋮ menu and choose ‘Install app’ or ‘Add to Home screen’. If that option is not shown yet, use the page for a little while and check again.";
-  }
-
-  if (typeof installDialog.showModal === "function") installDialog.showModal();
-  else window.alert(installInstructions.textContent);
-});
-
-document.querySelector("#closeInstallDialog").addEventListener("click", () => installDialog.close());
-installDialog.addEventListener("click", (event) => {
-  if (event.target === installDialog) installDialog.close();
-});
-
-window.addEventListener("appinstalled", () => {
-  installButton.hidden = true;
-  deferredInstallPrompt = null;
-});

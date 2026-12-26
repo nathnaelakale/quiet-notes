@@ -12,7 +12,7 @@ The existing local server can serve this folder at `http://127.0.0.1:8000/`. Ser
 
 1. Open `chrome://extensions` in desktop Chrome and enable **Developer mode**.
 2. Choose **Load unpacked** and select this folder.
-3. Click the extension button to open Quiet Notes in Chrome's side panel. Use **Full page** in the editor header to open a full browser tab; the tab's **Open side panel** button brings up the companion panel. Both extension views share the current-session draft.
+3. Click the extension button to open Quiet Notes in Chrome's side panel. To open a full browser tab instead, right-click the extension icon in Chrome's toolbar and choose **Open Quiet Notes in full page**. Click the extension icon again whenever you want the side panel. Both views share the current-session draft.
 
 For user distribution, create a Chrome Web Store developer account and upload `dist/quiet-notes-extension-v1.0.0.zip` as the first version, then complete the listing and privacy details. Chrome delivers each approved store release to installed users automatically. The GitHub workflow also builds a versioned ZIP on every push to `main`.
 
@@ -22,7 +22,7 @@ To submit subsequent versions automatically, first publish the extension once in
 
 1. In `nathnaelakale/quiet-notes`, open **Settings → Pages** and choose **GitHub Actions** as the deployment source.
 2. Check the **Actions** tab for a successful **Deploy Quiet Notes PWA** run; GitHub Pages then shows the HTTPS site URL.
-3. Open that URL on desktop or mobile. On Android, use the app's **Install** button or Chrome's menu. On iPhone or iPad, use Safari's **Share → Add to Home Screen**; Chrome on iOS cannot install PWAs.
+3. Open that URL on desktop or mobile. Chrome handles installation from its own browser prompt or menu (**Install app** / **Add to Home screen**) when available; there is no install control inside the app. On iPhone or iPad, open the URL in Safari and use **Share → Add to Home Screen**; iOS requires this manual Safari step.
 4. Future pushes to `main` deploy the PWA automatically.
 
 Each deployment embeds the commit ID into the service worker. The app checks for updates at launch and when it returns to the foreground, activates the new worker, preserves the current draft for that tab session, and reloads into the update. The service worker fetches online content first and uses its cache only as an offline fallback.
