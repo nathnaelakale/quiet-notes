@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Quiet Notes</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #242522;
+      background: #faf9f5;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-width: 320px; min-height: 100%; margin: 0; }
+
+    body { min-height: 100vh; min-height: 100dvh; }
+
+    .page {
+      width: min(100%, 820px);
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin-inline: auto;
+      padding-inline: clamp(22px, 6vw, 64px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .toolbar {
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .wordmark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .mark {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #82927a;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .memory-note {
+      color: #92938c;
+      font-size: 12px;
+    }
+
+    .fullscreen-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid #e2e2dc;
+      border-radius: 8px;
+      color: #454640;
+      background: transparent;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease;
+    }
+
+    .fullscreen-button:hover {
+      background: #efefeb;
+      border-color: #d7d8d0;
+    }
+
+    .fullscreen-button:focus-visible {
+      outline: 2px solid #82927a;
+      outline-offset: 3px;
+    }
+
+    .fullscreen-button svg { width: 14px; height: 14px; }
+
+    .notes {
+      width: 100%;
+      min-height: 0;
+      flex: 1;
+      overflow-y: auto;
+      margin: 16px 0 22px;
+      padding: clamp(34px, 7vh, 68px) clamp(24px, 4vw, 48px) 120px;
+      border: 1px solid #e2eadf;
+      border-radius: 18px;
+      outline: 0;
+      color: #30312d;
+      background: #fffefa;
+      font: 400 17px/1.85 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0.005em;
+      caret-color: #82927a;
+    }
+
+    .notes:hover { border-color: #dbe5d7; }
+    .notes:focus { border-color: #d7e3d2; }
+
+    .notes.is-rippling { animation: canvas-border-ripple 900ms ease-out; }
+
+    @keyframes canvas-border-ripple {
+      0%, 100% { border-color: #e2eadf; }
+      36% { border-color: #cbd9c5; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .notes.is-rippling { animation-duration: 1ms; }
+    }
+
+    .notes:empty::before {
+      content: attr(data-placeholder);
+      color: #b7b8b1;
+      pointer-events: none;
+    }
+
+    .notes font[size="1"] { font-size: 12px; }
+    .notes font[size="2"] { font-size: 14px; }
+    .notes font[size="3"] { font-size: 16px; }
+    .notes font[size="4"] { font-size: 18px; }
+    .notes font[size="5"] { font-size: 24px; }
+    .notes font[size="6"] { font-size: 30px; }
+    .notes font[size="7"] { font-size: 36px; }
+
+    .notes table {
+      width: 100%;
+      margin: 18px 0;
+      border-collapse: collapse;
+      table-layout: fixed;
+      color: inherit;
+      font: inherit;
+    }
+
+    .notes td,
+    .notes th {
+      min-width: 72px;
+      padding: 8px 10px;
+      border: 1px solid #e6e7e1;
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+
+    .notes th { background: #f2f3ef; font-weight: 600; }
+
+    .notes td:focus,
+    .notes th:focus { outline: 2px solid #aeb9a7; outline-offset: -2px; }
+
+    .style-toolbar {
+      position: fixed;
+      z-index: 5;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      width: max-content;
+      max-width: calc(100vw - 28px);
+      min-height: 56px;
+      padding: 8px;
+      overflow-x: auto;
+      transform: translateX(-50%);
+      border: 1px solid #e8e8e3;
+      border-radius: 18px;
+      background: rgba(255, 255, 253, 0.96);
+      box-shadow: 0 12px 36px rgba(37, 39, 31, 0.12), 0 2px 6px rgba(37, 39, 31, 0.05);
+      backdrop-filter: blur(16px);
+      scrollbar-width: none;
+    }
+
+    .style-toolbar::-webkit-scrollbar { display: none; }
+
+    .style-toolbar button,
+    .style-toolbar select,
+    .color-control {
+      flex: 0 0 auto;
+      height: 36px;
+      border: 0;
+      border-radius: 10px;
+      color: #4a4b45;
+      background: transparent;
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .style-toolbar button {
+      min-width: 36px;
+      padding: 0 10px;
+      cursor: pointer;
+      transition: background 130ms ease, color 130ms ease;
+    }
+
+    .style-toolbar button:hover,
+    .style-toolbar button[aria-pressed="true"] {
+      color: #2e3b2b;
+      background: #edf0e9;
+    }
+
+    .style-toolbar button:focus-visible,
+    .style-toolbar select:focus-visible,
+    .color-control:focus-within {
+      outline: 2px solid #82927a;
+      outline-offset: 1px;
+    }
+
+    .style-toolbar select {
+      max-width: 116px;
+      padding: 0 25px 0 9px;
+      cursor: pointer;
+    }
+
+    .style-toolbar .font-size-select { width: 78px; }
+    .style-toolbar .list-style-select { width: 122px; }
+    .style-toolbar .table-size-select { width: 100px; }
+
+    .style-toolbar button:disabled {
+      color: #b7b8b1;
+      cursor: not-allowed;
+    }
+
+    .style-toolbar button:disabled:hover { background: transparent; }
+
+    .style-toolbar select:hover { background: #f2f2ef; }
+
+    .toolbar-divider {
+      flex: 0 0 1px;
+      height: 24px;
+      margin: 0 3px;
+      background: #e8e8e3;
+    }
+
+    .color-control {
+      position: relative;
+      display: grid;
+      width: 36px;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .color-control input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .color-swatch {
+      width: 17px;
+      height: 17px;
+      border: 1px solid #d5d5cf;
+      border-radius: 5px;
+      background: var(--swatch-color);
+      box-shadow: inset 0 0 0 2px white;
+    }
+
+    .style-toolbar .clear-style { color: #777870; font-size: 12px; }
+
+    .page.focus-mode .notes { padding-bottom: 120px; }
+
+    .page.focus-mode { width: 100%; }
+    .page.focus-mode .toolbar { justify-content: flex-end; }
+    .page.focus-mode .wordmark,
+    .page.focus-mode .memory-note { display: none; }
+
+    @media (max-width: 520px) {
+      .page { padding-inline: 8px; }
+      .toolbar { min-height: 60px; }
+      .memory-note { display: none; }
+      .notes {
+        margin-block: 10px 14px;
+        padding: 22px 14px 120px;
+        border-radius: 14px;
+        font-size: 16px;
+      }
+      .style-toolbar { bottom: max(12px, env(safe-area-inset-bottom)); }
+    }
+
+    :fullscreen { background: #faf9f5; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="toolbar">
+      <div class="wordmark"><span class="mark" aria-hidden="true"></span>Quiet Notes</div>
+      <div class="toolbar-actions">
+        <span class="memory-note">Only kept in this tab</span>
+        <button class="fullscreen-button" id="fullscreenButton" type="button" aria-label="Enter full screen">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M5.5 2.75H2.75V5.5M10.5 2.75h2.75V5.5M2.75 10.5v2.75H5.5m8-2.75v2.75H10.5" />
+          </svg>
+          <span id="fullscreenLabel">Focus</span>
+        </button>
+      </div>
+    </header>
+    <div class="notes" id="notes" role="textbox" aria-label="Your notes" aria-multiline="true" data-placeholder="Start writing…" contenteditable="true" spellcheck="true"></div>
+  </main>
+
+  <div class="style-toolbar" role="toolbar" aria-label="Text formatting">
+    <select id="blockStyle" aria-label="Paragraph style" title="Paragraph style">
+      <option value="p">Text</option>
+      <option value="h1">Heading 1</option>
+      <option value="h2">Heading 2</option>
+      <option value="blockquote">Quote</option>
+    </select>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <select id="fontFamily" aria-label="Font family" title="Font family">
+      <option value="Arial" selected>Sans</option>
+      <option value="Georgia">Serif</option>
+      <option value="monospace">Mono</option>
+    </select>
+    <select class="font-size-select" id="fontSize" aria-label="Font size" title="Font size">
+      <option value="3">16 px</option>
+      <option value="1">12 px</option>
+      <option value="2">14 px</option>
+      <option value="4">18 px</option>
+      <option value="5">24 px</option>
+      <option value="6">30 px</option>
+      <option value="7">36 px</option>
+    </select>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <button type="button" data-command="bold" aria-label="Bold" title="Bold"><strong>B</strong></button>
+    <button type="button" data-command="italic" aria-label="Italic" title="Italic"><em>I</em></button>
+    <button type="button" data-command="underline" aria-label="Underline" title="Underline"><span style="text-decoration: underline">U</span></button>
+    <button type="button" data-command="strikeThrough" aria-label="Strikethrough" title="Strikethrough"><span style="text-decoration: line-through">S</span></button>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <label class="color-control" title="Text color" aria-label="Text color">
+      <span class="color-swatch" style="--swatch-color: #30312d" aria-hidden="true"></span>
+      <input id="textColor" type="color" value="#30312d" aria-label="Text color">
+    </label>
+    <label class="color-control" title="Highlight color" aria-label="Highlight color">
+      <span class="color-swatch" style="--swatch-color: #f4dc8c" aria-hidden="true"></span>
+      <input id="highlightColor" type="color" value="#f4dc8c" aria-label="Highlight color">
+    </label>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <button type="button" data-command="justifyLeft" aria-label="Align left" title="Align left">≡</button>
+    <button type="button" data-command="justifyCenter" aria-label="Align center" title="Align center">☰</button>
+    <button type="button" data-command="justifyRight" aria-label="Align right" title="Align right">≡</button>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <button type="button" data-command="outdent" aria-label="Decrease indent" title="Decrease indent">⇤</button>
+    <button type="button" data-command="indent" aria-label="Increase indent or nest list" title="Increase indent or nest list">⇥</button>
+    <select class="list-style-select" id="listStyle" aria-label="List style" title="List style">
+      <option value="" selected>List style</option>
+      <option value="ul:disc">Bullets •</option>
+      <option value="ul:circle">Hollow bullets ○</option>
+      <option value="ul:square">Square bullets ▪</option>
+      <option value="ol:decimal">Numbers 1, 2</option>
+      <option value="ol:lower-alpha">Letters a, b</option>
+      <option value="ol:upper-alpha">Letters A, B</option>
+      <option value="ol:lower-roman">Roman i, ii</option>
+      <option value="ol:upper-roman">Roman I, II</option>
+    </select>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <button type="button" data-command="insertUnorderedList" aria-label="Bulleted list" title="Bulleted list">• ≡</button>
+    <button type="button" data-command="insertOrderedList" aria-label="Numbered list" title="Numbered list">1. ≡</button>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <select class="table-size-select" id="tableSize" aria-label="Insert table" title="Insert table">
+      <option value="" selected>Table…</option>
+      <option value="2x2">2 × 2</option>
+      <option value="3x2">3 × 2</option>
+      <option value="3x3">3 × 3</option>
+    </select>
+    <button type="button" data-table-action="add-row" aria-label="Add table row" title="Add table row">+ row</button>
+    <button type="button" data-table-action="add-column" aria-label="Add table column" title="Add table column">+ col</button>
+    <button type="button" data-table-action="remove-row" aria-label="Remove table row" title="Remove table row">− row</button>
+    <button type="button" data-table-action="remove-column" aria-label="Remove table column" title="Remove table column">− col</button>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <button class="clear-style" id="clearStyle" type="button" aria-label="Clear formatting" title="Clear formatting">Clear</button>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Quiet Notes",
+  "version": "1.0.0",
+  "description": "A calm, distraction-free notes editor in Chrome's side panel.",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel"],
+  "background": {
+    "service_worker": "extension-worker.js"
+  },
+  "action": {
+    "default_title": "Open Quiet Notes"
+  },
+  "side_panel": {
+    "default_path": "index.html"
+  }
+}

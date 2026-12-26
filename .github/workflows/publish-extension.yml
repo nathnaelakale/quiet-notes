@@ -1,0 +1,88 @@
+name: Package and publish Chrome extension
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build extension package
+        run: |
+          mkdir -p extension-build
+          cp index.html app.js manifest.webmanifest icon.svg manifest.json extension-worker.js extension-build/
+          jq --arg version "1.0.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" '.version = $version' manifest.json > extension-build/manifest.json
+          cd extension-build
+          zip -qr ../quiet-notes-extension.zip .
+
+      - name: Save extension package
+        uses: actions/upload-artifact@v4
+        with:
+          name: quiet-notes-extension
+          path: quiet-notes-extension.zip
+          if-no-files-found: error
+
+  publish:
+    if: ${{ vars.CWS_PUBLISH_ENABLED == 'true' }}
+    needs: package
+    runs-on: ubuntu-latest
+    env:
+      CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+      CWS_ITEM_ID: ${{ secrets.CWS_ITEM_ID }}
+      CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+      CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+      CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+    steps:
+      - name: Download extension package
+        uses: actions/download-artifact@v4
+        with:
+          name: quiet-notes-extension
+
+      - name: Upload and submit update to Chrome Web Store
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          token_response=$(curl --fail-with-body --silent --show-error \
+            --request POST https://oauth2.googleapis.com/token \
+            --data-urlencode "client_id=${CWS_CLIENT_ID}" \
+            --data-urlencode "client_secret=${CWS_CLIENT_SECRET}" \
+            --data-urlencode "refresh_token=${CWS_REFRESH_TOKEN}" \
+            --data-urlencode "grant_type=refresh_token")
+          access_token=$(jq -er '.access_token' <<< "$token_response")
+          upload_url="https://chromewebstore.googleapis.com/upload/v2/publishers/${CWS_PUBLISHER_ID}/items/${CWS_ITEM_ID}:upload"
+          upload_response=$(curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer ${access_token}" \
+            --header "Content-Type: application/zip" \
+            --data-binary @quiet-notes-extension.zip \
+            "$upload_url")
+          upload_state=$(jq -r '.uploadState // empty' <<< "$upload_response")
+
+          for attempt in {1..18}; do
+            [[ "$upload_state" != "IN_PROGRESS" ]] && break
+            sleep 10
+            status_response=$(curl --fail-with-body --silent --show-error \
+              --header "Authorization: Bearer ${access_token}" \
+              "https://chromewebstore.googleapis.com/v2/publishers/${CWS_PUBLISHER_ID}/items/${CWS_ITEM_ID}:fetchStatus")
+            upload_state=$(jq -r '.uploadState // empty' <<< "$status_response")
+          done
+
+          if [[ "$upload_state" != "SUCCESS" ]]; then
+            echo "Chrome Web Store upload did not succeed (state: ${upload_state:-unknown})."
+            exit 1
+          fi
+
+          publish_response=$(curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer ${access_token}" \
+            "https://chromewebstore.googleapis.com/v2/publishers/${CWS_PUBLISHER_ID}/items/${CWS_ITEM_ID}:publish")
+          echo "$publish_response" | jq .
