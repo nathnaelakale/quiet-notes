@@ -8,6 +8,8 @@ const APP_SHELL = [
   new URL("app.js", APP_ROOT).href,
   new URL("manifest.webmanifest", APP_ROOT).href,
   new URL("icon.svg", APP_ROOT).href,
+  new URL("icons/icon192.png", APP_ROOT).href,
+  new URL("icons/icon512.png", APP_ROOT).href,
 ];
 
 self.addEventListener("install", (event) => {
