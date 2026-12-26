@@ -1,11 +1,35 @@
 const notes = document.querySelector("#notes");
 const fullscreenButton = document.querySelector("#fullscreenButton");
 const fullscreenLabel = document.querySelector("#fullscreenLabel");
+const memoryNoteLabel = document.querySelector(".memory-note");
+const shareButton = document.querySelector("#shareButton");
+const shareDialog = document.querySelector("#shareDialog");
+const shareStatus = document.querySelector("#shareStatus");
+const shareLinkFallback = document.querySelector("#shareLinkFallback");
 const styleToolbar = document.querySelector(".style-toolbar");
 const REFRESH_DRAFT_KEY = "quiet-notes-refresh-draft";
 const EXTENSION_DRAFT_KEY = "quiet-notes-extension-session-draft";
+const HOSTED_APP_URL = "https://nathnaelakale.github.io/quiet-notes/";
+const SHARE_HASH_PREFIX = "#note=";
 const isExtensionPage = typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
+const sharedNoteRequested = location.hash.startsWith(SHARE_HASH_PREFIX);
 let savedSelection = null;
+
+if (sharedNoteRequested) {
+  notes.contentEditable = "false";
+  notes.setAttribute("aria-readonly", "true");
+  notes.setAttribute("aria-label", "Shared note, read only");
+  notes.classList.add("shared-note");
+  styleToolbar.hidden = true;
+  fullscreenButton.hidden = true;
+  memoryNoteLabel.textContent = "Shared note · view only";
+}
+
+function updateShareButton() {
+  shareButton.hidden = !notes.innerText.trim();
+}
+
+updateShareButton();
 
 function animateCanvasBorder() {
   notes.classList.remove("is-rippling");
@@ -25,7 +49,7 @@ notes.addEventListener("animationend", (event) => {
 let noteInMemory = "";
 let userHasEdited = false;
 try {
-  const refreshDraft = sessionStorage.getItem(REFRESH_DRAFT_KEY);
+  const refreshDraft = sharedNoteRequested ? null : sessionStorage.getItem(REFRESH_DRAFT_KEY);
   if (refreshDraft !== null) {
     notes.innerHTML = refreshDraft;
     noteInMemory = refreshDraft;
@@ -35,11 +59,12 @@ try {
   // Session storage may be unavailable in restricted browser contexts.
 }
 
-if (isExtensionPage && chrome.storage?.session) {
+if (isExtensionPage && !sharedNoteRequested && chrome.storage?.session) {
   chrome.storage.session.get(EXTENSION_DRAFT_KEY).then((drafts) => {
     if (!userHasEdited && typeof drafts[EXTENSION_DRAFT_KEY] === "string") {
       notes.innerHTML = drafts[EXTENSION_DRAFT_KEY];
       noteInMemory = notes.innerHTML;
+      updateShareButton();
     }
   }).catch((error) => console.warn("Could not restore the extension session draft:", error));
 
@@ -48,6 +73,7 @@ if (isExtensionPage && chrome.storage?.session) {
     if (areaName === "session" && typeof updatedDraft === "string" && document.activeElement !== notes) {
       notes.innerHTML = updatedDraft;
       noteInMemory = updatedDraft;
+      updateShareButton();
     }
   });
 }
@@ -56,6 +82,7 @@ notes.addEventListener("input", () => {
   userHasEdited = true;
   normalizeFontTags();
   noteInMemory = notes.innerHTML;
+  updateShareButton();
   if (isExtensionPage && chrome.storage?.session) {
     chrome.storage.session.set({ [EXTENSION_DRAFT_KEY]: noteInMemory }).catch((error) => {
       console.warn("Could not sync the extension session draft:", error);
@@ -64,6 +91,7 @@ notes.addEventListener("input", () => {
 });
 
 window.addEventListener("pagehide", () => {
+  if (sharedNoteRequested) return;
   try {
     if (notes.innerHTML) {
       sessionStorage.setItem(REFRESH_DRAFT_KEY, notes.innerHTML);
@@ -421,6 +449,290 @@ function clearFormatting() {
   commitEditorChange();
   notes.focus();
 }
+
+function sanitizeNoteHTML(sourceHTML) {
+  const template = document.createElement("template");
+  template.innerHTML = sourceHTML;
+  const fragment = template.content;
+  const allowedTags = new Set([
+    "P", "BR", "DIV", "SPAN", "B", "STRONG", "I", "EM", "U", "S", "STRIKE", "FONT",
+    "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "UL", "OL", "LI",
+    "TABLE", "TBODY", "THEAD", "TFOOT", "TR", "TD", "TH",
+  ]);
+  const blockedTags = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "FORM", "INPUT"]);
+  const allowedStyles = new Set([
+    "color", "background-color", "font-size", "font-family", "font-weight", "font-style",
+    "text-decoration", "text-align", "margin-inline-start", "list-style-type",
+  ]);
+  const allowedAttributes = new Set(["colspan", "rowspan", "scope", "start", "reversed", "type"]);
+
+  function cleanNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) return;
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      node.remove();
+      return;
+    }
+
+    if (blockedTags.has(node.tagName)) {
+      node.remove();
+      return;
+    }
+
+    Array.from(node.childNodes).forEach(cleanNode);
+    if (!allowedTags.has(node.tagName)) {
+      node.replaceWith(...node.childNodes);
+      return;
+    }
+
+    const safeDeclarations = [];
+    for (const property of allowedStyles) {
+      const value = node.style.getPropertyValue(property).trim();
+      if (value && !/url\s*\(|expression|javascript:/i.test(value)) {
+        safeDeclarations.push(`${property}: ${value}`);
+      }
+    }
+    Array.from(node.attributes).forEach((attribute) => {
+      if (attribute.name === "style") return;
+      if (!allowedAttributes.has(attribute.name)) node.removeAttribute(attribute.name);
+    });
+    if (safeDeclarations.length) node.setAttribute("style", safeDeclarations.join("; "));
+    else node.removeAttribute("style");
+  }
+
+  Array.from(fragment.childNodes).forEach(cleanNode);
+  return template.innerHTML;
+}
+
+function getShareContent() {
+  const html = sanitizeNoteHTML(notes.innerHTML);
+  const plainText = notes.innerText.trim();
+  const documentHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quiet Notes</title><style>body{max-width:760px;margin:40px auto;padding:0 24px;color:#30312d;font:16px/1.75 Arial,sans-serif}table{width:100%;border-collapse:collapse}td,th{padding:8px 10px;border:1px solid #e6e7e1;text-align:left;vertical-align:top}th{background:#f2f3ef;font-weight:600}blockquote{margin-left:0;padding-left:16px;border-left:3px solid #d7e3d2;color:#62665d}</style></head><body>${html}</body></html>`;
+  return { html, plainText, documentHTML };
+}
+
+function setShareStatus(message) {
+  shareStatus.textContent = message;
+}
+
+function showShareLinkFallback(url) {
+  shareLinkFallback.value = url;
+  shareLinkFallback.hidden = false;
+  shareLinkFallback.focus();
+  shareLinkFallback.select();
+}
+
+const MAX_SHARE_HTML_BYTES = 500_000;
+const MAX_SHARE_URL_LENGTH = 8_000;
+
+function bytesToBase64Url(bytes) {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlToBytes(value) {
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+async function transformShareBytes(bytes, Transformer, outputLimit) {
+  const transformer = new Transformer("deflate");
+  const stream = new Blob([bytes]).stream().pipeThrough(transformer);
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > outputLimit) {
+      await reader.cancel();
+      throw new Error("Shared note is too large.");
+    }
+    chunks.push(value);
+  }
+
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return result;
+}
+
+async function createHostedShareLink() {
+  const { html } = getShareContent();
+  if (!html.trim()) throw new Error("Write something in the note before sharing.");
+
+  const encoder = new TextEncoder();
+  const rawBytes = encoder.encode(html);
+  if (rawBytes.length > MAX_SHARE_HTML_BYTES) throw new Error("This note is too large for a share link. Share the formatted file instead.");
+
+  let mode = "r";
+  let payload = rawBytes;
+  if (typeof CompressionStream === "function" && typeof DecompressionStream === "function") {
+    try {
+      const compressed = await transformShareBytes(rawBytes, CompressionStream, MAX_SHARE_HTML_BYTES);
+      if (compressed.length < rawBytes.length) {
+        mode = "d";
+        payload = compressed;
+      }
+    } catch (error) {
+      console.warn("Could not compress note for sharing; using an uncompressed link:", error);
+    }
+  }
+
+  const url = new URL(HOSTED_APP_URL);
+  url.hash = `note=${mode}.${bytesToBase64Url(payload)}`;
+  if (url.href.length > MAX_SHARE_URL_LENGTH) {
+    throw new Error("This note makes a very long link. Share the formatted HTML file instead.");
+  }
+  return url.href;
+}
+
+async function loadHostedSharedNote() {
+  if (!sharedNoteRequested) return;
+  try {
+    const payload = decodeURIComponent(location.hash.slice(SHARE_HASH_PREFIX.length));
+    const separator = payload.indexOf(".");
+    if (separator < 1) throw new Error("Invalid share link.");
+    const mode = payload.slice(0, separator);
+    let bytes = base64UrlToBytes(payload.slice(separator + 1));
+    if (bytes.length > MAX_SHARE_HTML_BYTES) throw new Error("Shared note is too large.");
+
+    if (mode === "d") {
+      if (typeof DecompressionStream !== "function") throw new Error("This browser cannot open compressed note links. Try an up-to-date browser.");
+      bytes = await transformShareBytes(bytes, DecompressionStream, MAX_SHARE_HTML_BYTES);
+    } else if (mode !== "r") {
+      throw new Error("Unsupported share link.");
+    }
+
+    const sharedHTML = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    notes.innerHTML = sanitizeNoteHTML(sharedHTML);
+    noteInMemory = notes.innerHTML;
+    updateShareButton();
+  } catch (error) {
+    console.warn("Could not open shared note:", error);
+    notes.textContent = "This shared note link is invalid or too large to open.";
+    updateShareButton();
+  }
+}
+
+shareButton.addEventListener("click", () => {
+  setShareStatus("");
+  shareLinkFallback.hidden = true;
+  if (typeof shareDialog.showModal === "function") shareDialog.showModal();
+  else setShareStatus("Sharing options are not available in this browser.");
+});
+
+document.querySelector("#shareHostedLink").addEventListener("click", async () => {
+  let url;
+  try {
+    url = await createHostedShareLink();
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "A note from Quiet Notes",
+          text: "Open this formatted note in Quiet Notes:",
+          url,
+        });
+        setShareStatus("Share sheet opened.");
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        console.warn("Could not open the native share sheet:", error);
+      }
+    }
+
+    await navigator.clipboard.writeText(url);
+    setShareStatus("Hosted share link copied.");
+  } catch (error) {
+    console.warn("Could not share hosted note link:", error);
+    setShareStatus(error.message || "Could not create or share this note link.");
+    if (url) showShareLinkFallback(url);
+  }
+});
+
+document.querySelector("#copyHostedLink").addEventListener("click", async () => {
+  let url;
+  try {
+    url = await createHostedShareLink();
+    await navigator.clipboard.writeText(url);
+    shareLinkFallback.hidden = true;
+    setShareStatus("Hosted share link copied. Anyone with the link can view this note.");
+  } catch (error) {
+    console.warn("Could not copy hosted note link:", error);
+    setShareStatus(error.message || "Clipboard access is unavailable. Select and copy the link below.");
+    if (url) showShareLinkFallback(url);
+  }
+});
+
+document.querySelector("#copyFormatted").addEventListener("click", async () => {
+  const { html, plainText } = getShareContent();
+  try {
+    if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+      setShareStatus("Formatted clipboard is not supported here. Export the HTML file to keep formatting.");
+      return;
+    }
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob([plainText], { type: "text/plain" }),
+      }),
+    ]);
+    setShareStatus("Formatted note copied. Paste into an app that accepts rich text.");
+  } catch (error) {
+    console.warn("Could not copy formatted note:", error);
+    setShareStatus("Could not copy formatted text here. Export the HTML file to keep formatting.");
+  }
+});
+
+document.querySelector("#copyPlain").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(getShareContent().plainText);
+    setShareStatus("Plain text copied.");
+  } catch (error) {
+    console.warn("Could not copy note text:", error);
+    setShareStatus("Clipboard access is unavailable in this browser.");
+  }
+});
+
+document.querySelector("#shareHtmlFile").addEventListener("click", async () => {
+  const file = new File([getShareContent().documentHTML], "quiet-notes.html", { type: "text/html" });
+  try {
+    if (navigator.share && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ title: "Quiet Notes", files: [file] });
+      setShareStatus("Formatted note shared.");
+      return;
+    }
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    console.warn("Could not open the native share sheet:", error);
+  }
+
+  const url = URL.createObjectURL(file);
+  const downloadLink = document.createElement("a");
+  downloadLink.href = url;
+  downloadLink.download = file.name;
+  document.body.append(downloadLink);
+  downloadLink.click();
+  downloadLink.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setShareStatus("Formatted HTML file downloaded.");
+});
+
+document.querySelector("#closeShareDialog").addEventListener("click", () => shareDialog.close());
+shareDialog.addEventListener("click", (event) => {
+  if (event.target === shareDialog) shareDialog.close();
+});
+
+loadHostedSharedNote();
 
 async function toggleFullscreen() {
   const page = document.querySelector(".page");

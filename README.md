@@ -2,7 +2,9 @@
 
 Quiet Notes is a minimalist writing space for capturing thoughts without distractions. Its rich-text canvas supports headings, text styling, color, nested lists, and simple tables, with a one-click focus view. Use it in Chrome's side panel or a full browser tab on desktop, or install it as a PWA on desktop and mobile.
 
-The same static app powers a Chrome extension and an installable PWA. The extension's side-panel and full-tab views share a temporary browser-session draft. The PWA keeps a draft in the current tab session and restores it across browser-managed reloads. There is no cloud sync or long-term note storage.
+The same static app powers a Chrome extension and an installable PWA. The extension's side-panel and full-tab views share a temporary browser-session draft. The PWA keeps a draft in the current tab session and restores it across browser-managed reloads. Notes are not uploaded or permanently stored by the app.
+
+When a note has content, use the share icon in the header to share a hosted URL that carries the formatted note in its URL fragment, copy rich text, copy plain text, or share/download a formatted HTML file. The note is not uploaded to a server, but anyone with the full link can read it; the link is not encrypted and may be long. Rich-text paste preserves formatting only in destinations that accept formatted clipboard content; some social platforms intentionally convert pasted content to plain text. The HTML file retains the note's formatting when opened in a browser.
 
 ## Run locally
 

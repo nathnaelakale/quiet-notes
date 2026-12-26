@@ -41,7 +41,10 @@
     <p>Quiet Notes is a browser-based note editor available as a Chrome side-panel or full-tab extension and as a progressive web app (PWA). It is designed to work without an account or a Quiet Notes server.</p>
 
     <h2>Information the app handles</h2>
-    <p>The notes and formatting you enter are handled in the editor in your browser. The app does not collect or transmit your note contents, browsing history, page contents, or personal information to the developer. It does not use analytics, advertising, or tracking services.</p>
+    <p>The notes and formatting you enter are handled in the editor in your browser. The app does not collect or transmit your note contents, browsing history, page contents, or personal information to the developer. It does not use analytics, advertising, or tracking services. If you choose a share, copy, or export action, your browser passes the note only to the destination or file you selected.</p>
+
+    <h2>Share links</h2>
+    <p>If you create a hosted share link, the formatted note is encoded in the link fragment (the part after #). The note is not uploaded to or stored on our server, and the fragment is not sent in the web request for the app. Anyone who receives or can access the complete link can open and read the note. Treat the link like the note itself; it is not encrypted. Some messaging and social apps may shorten, alter, or truncate long links.</p>
 
     <h2>Local session data</h2>
     <p>Your current draft is held in the page while you use it. The Chrome extension keeps a temporary copy in Chrome's session storage so its side panel and full-tab view can share the draft and recover it after an extension-page reload. The PWA uses the current tab's session storage to recover a draft after an update reload. These copies are temporary, are not permanent storage, and are not synced between devices. They are cleared when the browser session ends.</p>
