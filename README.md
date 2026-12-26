@@ -22,7 +22,7 @@ To submit subsequent versions automatically, first publish the extension once in
 
 1. In `nathnaelakale/quiet-notes`, open **Settings → Pages** and choose **GitHub Actions** as the deployment source.
 2. Check the **Actions** tab for a successful **Deploy Quiet Notes PWA** run; GitHub Pages then shows the HTTPS site URL.
-3. Open that URL on desktop or mobile and install Quiet Notes from the browser's install/add-to-home-screen option.
+3. Open that URL on desktop or mobile. On Android, use the app's **Install** button or Chrome's menu. On iPhone or iPad, use Safari's **Share → Add to Home Screen**; Chrome on iOS cannot install PWAs.
 4. Future pushes to `main` deploy the PWA automatically.
 
 Each deployment embeds the commit ID into the service worker. The app checks for updates at launch and when it returns to the foreground, activates the new worker, preserves the current draft for that tab session, and reloads into the update. The service worker fetches online content first and uses its cache only as an offline fallback.

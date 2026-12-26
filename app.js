@@ -1,6 +1,9 @@
 const notes = document.querySelector("#notes");
 const fullscreenButton = document.querySelector("#fullscreenButton");
 const fullscreenLabel = document.querySelector("#fullscreenLabel");
+const installButton = document.querySelector("#installButton");
+const installDialog = document.querySelector("#installDialog");
+const installInstructions = document.querySelector("#installInstructions");
 const extensionViewButton = document.querySelector("#extensionViewButton");
 const styleToolbar = document.querySelector(".style-toolbar");
 const REFRESH_DRAFT_KEY = "quiet-notes-refresh-draft";
@@ -504,3 +507,48 @@ function enableProgressiveWebAppUpdates() {
 }
 
 enableProgressiveWebAppUpdates();
+
+let deferredInstallPrompt = null;
+const isIOSDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isAndroidDevice = /Android/i.test(navigator.userAgent);
+const isInstalledPWA = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+if (!isExtensionPage && !isInstalledPWA && (isIOSDevice || isAndroidDevice)) {
+  installButton.hidden = false;
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  if (!isExtensionPage && !isInstalledPWA) installButton.hidden = false;
+});
+
+installButton.addEventListener("click", async () => {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    if (choice.outcome === "accepted") installButton.hidden = true;
+    return;
+  }
+
+  if (isIOSDevice) {
+    installInstructions.textContent = "On iPhone or iPad, open this page in Safari, tap the Share button, choose ‘Add to Home Screen’, then tap Add. Installing from Chrome on iOS is not supported.";
+  } else {
+    installInstructions.textContent = "In Chrome, open the ⋮ menu and choose ‘Install app’ or ‘Add to Home screen’. If that option is not shown yet, use the page for a little while and check again.";
+  }
+
+  if (typeof installDialog.showModal === "function") installDialog.showModal();
+  else window.alert(installInstructions.textContent);
+});
+
+document.querySelector("#closeInstallDialog").addEventListener("click", () => installDialog.close());
+installDialog.addEventListener("click", (event) => {
+  if (event.target === installDialog) installDialog.close();
+});
+
+window.addEventListener("appinstalled", () => {
+  installButton.hidden = true;
+  deferredInstallPrompt = null;
+});

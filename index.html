@@ -105,6 +105,20 @@
     .extension-view-button { padding-inline: 9px; white-space: nowrap; }
     body.extension-page .page { width: min(100%, 1080px); }
 
+    .install-dialog {
+      width: min(400px, calc(100vw - 32px));
+      padding: 26px;
+      border: 1px solid #e2eadf;
+      border-radius: 18px;
+      color: #30312d;
+      background: #fffefa;
+    }
+
+    .install-dialog::backdrop { background: rgba(48, 49, 45, 0.18); backdrop-filter: blur(2px); }
+    .install-dialog h2 { margin: 0 0 10px; font-size: 19px; }
+    .install-dialog p { margin: 0 0 20px; color: #65675e; font-size: 14px; line-height: 1.65; }
+    .install-dialog button { min-height: 36px; padding: 0 13px; border: 1px solid #e2e2dc; border-radius: 9px; color: #454640; background: transparent; cursor: pointer; }
+
     .notes {
       width: 100%;
       min-height: 0;
@@ -314,6 +328,7 @@
       <div class="wordmark"><span class="mark" aria-hidden="true"></span>Quiet Notes</div>
       <div class="toolbar-actions">
         <span class="memory-note">Only kept in this tab</span>
+        <button class="fullscreen-button" id="installButton" type="button" hidden>Install</button>
         <button class="fullscreen-button extension-view-button" id="extensionViewButton" type="button" hidden>Full page ↗</button>
         <button class="fullscreen-button" id="fullscreenButton" type="button" aria-label="Enter full screen">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -397,6 +412,12 @@
     <span class="toolbar-divider" aria-hidden="true"></span>
     <button class="clear-style" id="clearStyle" type="button" aria-label="Clear formatting" title="Clear formatting">Clear</button>
   </div>
+
+  <dialog class="install-dialog" id="installDialog" aria-labelledby="installDialogTitle">
+    <h2 id="installDialogTitle">Install Quiet Notes</h2>
+    <p id="installInstructions"></p>
+    <button id="closeInstallDialog" type="button">Got it</button>
+  </dialog>
 
   <script src="./app.js" defer></script>
 </body>
